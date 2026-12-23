@@ -18,7 +18,7 @@
 <img src="docs/assets/demo.gif" alt="CodeAtlas V1.0 真实交互演示" width="96%" />
 
 <br/>
-<sub>实机交互录屏：活体架构百科 → 6 步核心主链路泳道导览 → 只读 <code>[AI]</code> 虚拟行内注释 → SQL 表级数据血缘 → Architecture X-Ray 架构体检 → 多跳影响面沙盘 → 碳黑暗色主题切换（本演示以 CodeAtlas 自身仓库实测，83 文件 / 629 节点 / 1,112 条依赖边，耗时 &lt; 1 秒）。</sub>
+<sub>实机交互录屏：核心主链路步进导览 → 只读 <code>[AI]</code> 虚拟行内注释与滚轮浏览 → SQL 表级数据血缘 → Architecture X-Ray 健康体检 → 多跳影响面沙盘 → <code>⌘K</code> 实时检索 → Obsidian Carbon 碳黑暗色切换（基于 CodeAtlas 自身仓库实测：83 文件 / 629 节点 / 1,112 条依赖边，索引 &lt; 1 秒）。</sub>
 
 </div>
 
