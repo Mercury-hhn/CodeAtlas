@@ -136,16 +136,29 @@ class GitEvolutionService:
             raise ValueError(f"当前仓库不是有效的 Git 仓库：{err.strip() or repo_meta['root_path']}")
         return repo_meta
 
+    @staticmethod
+    def _validate_git_ref(ref: str) -> str:
+        clean = (ref or "").strip()
+        if not clean:
+            raise ValueError("Git 引用不能为空。")
+        if clean.startswith("-") or ".." in clean or "\x00" in clean:
+            raise ValueError(f"非法的 Git 引用：{ref}")
+        if not re.fullmatch(r"[A-Za-z0-9._/~^@+-]{1,120}", clean):
+            raise ValueError(f"非法的 Git 引用字符：{ref}")
+        return clean
+
     def _read_file_at_ref(self, repo_root: str | Path, ref: str, rel_path: str) -> str | None:
         if ref == "WORKING_TREE":
-            full = Path(repo_root) / rel_path
-            if not full.is_file():
+            root_resolved = Path(repo_root).resolve()
+            full = (root_resolved / rel_path).resolve()
+            if not full.is_relative_to(root_resolved) or not full.is_file():
                 return None
             try:
                 return full.read_text(encoding="utf-8", errors="ignore")
             except OSError:
                 return None
-        rc, out, _ = self._run_git(repo_root, ["show", f"{ref}:{rel_path}"])
+        safe_ref = self._validate_git_ref(ref)
+        rc, out, _ = self._run_git(repo_root, ["show", f"{safe_ref}:{rel_path}"])
         if rc != 0:
             return None
         return out
@@ -250,6 +263,10 @@ class GitEvolutionService:
 
         if not base_ref or not head_ref:
             raise ValueError("必须指定 base 与 head 两个对比版本引用。")
+        if base_ref != "WORKING_TREE":
+            base_ref = self._validate_git_ref(base_ref)
+        if head_ref != "WORKING_TREE":
+            head_ref = self._validate_git_ref(head_ref)
 
         def commit_meta(ref: str) -> dict[str, str]:
             if ref == "WORKING_TREE":

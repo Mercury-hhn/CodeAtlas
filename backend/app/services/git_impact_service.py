@@ -60,8 +60,12 @@ class GitImpactService:
             raise ValueError(f"当前仓库不是有效的 Git 仓库：{err.strip() or repo_root}")
 
         if base and head:
-            diff_args = ["diff", "--unified=0", "--no-color", f"{base}..{head}"]
-            target_label = f"{base}..{head}"
+            for ref in (base, head):
+                clean = ref.strip()
+                if clean.startswith("-") or ".." in clean or not re.fullmatch(r"[A-Za-z0-9._/~^@+-]{1,120}", clean):
+                    raise ValueError(f"非法的 Git 引用：{ref}")
+            diff_args = ["diff", "--unified=0", "--no-color", f"{base.strip()}..{head.strip()}"]
+            target_label = f"{base.strip()}..{head.strip()}"
         elif target == "staged":
             diff_args = ["diff", "--cached", "--unified=0", "--no-color"]
             target_label = "staged (暂存区改动)"

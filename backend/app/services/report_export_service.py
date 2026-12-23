@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import html
 import json
+from pathlib import Path
 from typing import Any
 
 from app.db.repository import AtlasRepository, utc_now_iso
@@ -235,17 +236,20 @@ class ReportExportService:
         except Exception:
             hotspots = {"window_label": "非 Git 仓库", "commits_scanned": 0, "items": []}
 
+        safe_repo_dir = Path(repo_meta["root_path"]).name or repo_meta["name"]
+        wiki_sanitized = {**wiki, "root_path": safe_repo_dir}
+
         payload = {
             "generated_at": utc_now_iso()[:19].replace("T", " ") + " UTC",
             "repo": {
                 "name": repo_meta["name"],
-                "root_path": repo_meta["root_path"],
+                "root_path": safe_repo_dir,
                 "file_count": repo_meta["file_count"],
                 "node_count": repo_meta["node_count"],
                 "edge_count": repo_meta["edge_count"],
                 "languages": repo_meta.get("languages") or {},
             },
-            "wiki": wiki,
+            "wiki": wiki_sanitized,
             "tours": tours[:6],
             "assets": assets["assets"][:30],
             "state_fields": state_fields["fields"][:12],

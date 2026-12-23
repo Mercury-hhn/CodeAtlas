@@ -239,9 +239,12 @@ class SettingsService:
             }
         except Exception as exc:
             latency = int((time.perf_counter() - t0) * 1000)
+            msg = str(exc)
+            if eff_key and len(eff_key) >= 4:
+                msg = msg.replace(eff_key, "***")
             return {
                 "ok": False,
                 "latency_ms": latency,
                 "model": eff_model,
-                "error": f"{type(exc).__name__}: {str(exc)[:220]}",
+                "error": f"{type(exc).__name__}: {msg[:220]}",
             }

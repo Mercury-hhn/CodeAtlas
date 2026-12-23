@@ -167,3 +167,36 @@ public class OrderEventFlow {
     assert fed["stats"]["shared_tables"] >= 1
     assert fed["stats"]["cross_rpc"] >= 1
     assert any(e["kind"] == "SHARED_TABLE" and e["label"] == "t_order" for e in fed["edges"])
+
+
+def test_v10_security_hardening(tmp_path: Path):
+    """Verify CORS restricts untrusted origins, Git ref injection is blocked, and HTML export redacts absolute paths."""
+    app = create_app(tmp_path / "sec_v10.db")
+    client = TestClient(app)
+
+    # 1. Untrusted external origin must NOT receive Access-Control-Allow-Origin
+    r_evil = client.get("/api/health", headers={"Origin": "https://evil.example.com"})
+    assert r_evil.status_code == 200
+    assert "access-control-allow-origin" not in {k.lower() for k in r_evil.headers}
+
+    # Trusted localhost frontend origin IS allowed
+    r_ok = client.get("/api/health", headers={"Origin": "http://127.0.0.1:5173"})
+    assert r_ok.status_code == 200
+    assert r_ok.headers.get("access-control-allow-origin") == "http://127.0.0.1:5173"
+
+    # 2. Offline HTML report must redact full absolute disk path (only keep basename)
+    import subprocess
+    sample_copy = tmp_path / "secret_user_workspace" / "demo_repo"
+    shutil.copytree(FIXTURE_ROOT, sample_copy)
+    subprocess.run(["git", "-C", str(sample_copy), "init", "-q"], check=True)
+    rid = _index_repo(client, sample_copy, "DemoRepo")
+    rep = client.get(f"/api/repos/{rid}/export/html-report")
+    assert rep.status_code == 200
+    assert "secret_user_workspace" not in rep.text
+    assert "demo_repo" in rep.text
+
+    # 3. Git ref flag injection (leading '-') must be rejected even on a real git repo
+    r_inj = client.get(f"/api/repos/{rid}/git/compare", params={"base": "--output=/tmp/pwn", "head": "HEAD"})
+    assert r_inj.status_code == 400
+    assert "非法的 Git 引用" in r_inj.text
+
