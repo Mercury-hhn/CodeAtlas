@@ -19,10 +19,7 @@ CodeAtlas 通过 **Tree-sitter AST 静态解析**、**NetworkX 依赖图算法**
 
 > **本地优先 · 零外部依赖 · 零 API Key 可用**：全流程只读扫描，绝不修改目标仓库文件；无需部署 Neo4j 等图数据库，**不配任何 LLM API Key 也能完整使用静态建图、影响面、血缘、X-Ray 体检与离线虚拟注释**，配置 OpenAI 兼容模型后自动解锁增强语义能力。
 
-<!-- 提示：将本地生成的 CodeAtlas_Demo_1080p.mp4 直接拖入 GitHub 网页编辑框替换下方图片，即可自动转为 GitHub 原生 30fps 高清视频播放器 -->
-<p align="center">
-  <img src="docs/assets/01-graph-workspace.png" alt="CodeAtlas 架构主链路泳道与只读虚拟注释" width="96%" />
-</p>
+https://github.com/user-attachments/assets/c85f54cd-fd0f-45e5-8720-122253947c12
 
 ---
 
