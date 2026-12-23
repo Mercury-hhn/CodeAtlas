@@ -51,3 +51,7 @@ CodeAtlas_Report_*.html
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Local demo export (upload via GitHub web drag-and-drop for native video player)
+CodeAtlas_Demo_1080p.mp4
+
