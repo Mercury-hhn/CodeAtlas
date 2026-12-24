@@ -30,7 +30,8 @@
 
 ## 演示
 
-https://github.com/user-attachments/assets/c85f54cd-fd0f-45e5-8720-122253947c12
+<p align="center"><a href="docs/assets/codeatlas-demo.webp"><img src="docs/assets/codeatlas-demo.webp" width="100%" alt="CodeAtlas 实际操作演示：架构图谱、源码定位、影响分析" /></a></p>
+<p align="center"><sub>实际操作演示 · 点击查看完整动图</sub></p>
 
 基于 Tree-sitter AST、NetworkX 与 SQLite 的静态分析，不修改目标仓库。无模型 API Key 时仍可使用核心离线功能；配置兼容 LLM 后可使用增强语义能力。静态分析结果仍受解析器支持范围、动态分派和反射等因素限制。
 
@@ -50,7 +51,7 @@ cd ..
 .\scripts\dev.ps1
 ```
 
-打开 http://127.0.0.1:5173/，导入本地项目路径；也可先探索 `backend/tests/fixtures/sample_polyglot`。
+启动后在浏览器打开 `http://127.0.0.1:5173/`，导入本地项目路径；也可先探索 `backend/tests/fixtures/sample_polyglot`。
 
 <details>
 <summary>macOS / Linux 手动启动</summary>
@@ -142,17 +143,8 @@ flowchart LR
     D --> G["CLI / MCP"]
 ```
 
-- 后端：Python 3.12、FastAPI、Tree-sitter、NetworkX、SQLite、Pytest。
-- 前端：React 19、TypeScript、Vite、React Flow、Dagre、Tailwind CSS、Vitest。
-- 验证入口（分别在两个终端执行）：
-
-```bash
-cd backend && pytest -q
-```
-
-```bash
-cd frontend && npx tsc --noEmit && npx vitest run && npm run build
-```
+- 后端：Python 3.12、FastAPI、Tree-sitter、NetworkX、SQLite。
+- 前端：React 19、TypeScript、Vite、React Flow、Dagre、Tailwind CSS。
 
 [原版完整 README：详细目录、对比和功能实现说明](https://github.com/Mercury-hhn/CodeAtlas/blob/16e5b2042b78d0bd07ed1effcc8ab7222f465280/README.md) · [MIT License](LICENSE)
 
