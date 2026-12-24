@@ -1,14 +1,32 @@
-# CodeAtlas
+<p align="center"><img src="docs/assets/codeatlas-mark.svg" width="68" height="68" alt="CodeAtlas logo" /></p>
 
-**本地优先的代码架构分析工具。** 将陌生仓库转换为可交互的依赖图、SQL 数据血缘、变更影响范围和架构检查结果，让开发者与 AI 编程助手共享结构化代码上下文。
+<h1 align="center">CodeAtlas</h1>
 
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square)
-![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square)
-![SQLite](https://img.shields.io/badge/SQLite-local-18181B?style=flat-square)
-![MCP](https://img.shields.io/badge/MCP-9_tools-059669?style=flat-square)
-[![License](https://img.shields.io/badge/License-MIT-18181B?style=flat-square)](LICENSE)
+<p align="center"><strong>看清代码结构，再决定改哪里。</strong><br />本地架构图谱、SQL 数据血缘、改动影响分析与 AI 编程 MCP。</p>
 
-[演示](#演示) · [快速开始](#快速开始) · [核心场景](#核心场景) · [CLI 与 MCP](#cli-与-mcp) · [工程设计](#工程设计)
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square" alt="Python" />
+  <img src="https://img.shields.io/badge/React-19-149ECA?style=flat-square" alt="React" />
+  <img src="https://img.shields.io/badge/MCP-9_tools-059669?style=flat-square" alt="MCP" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-18181B?style=flat-square" alt="License" /></a>
+</p>
+
+<p align="center">
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#核心场景">功能</a> ·
+  <a href="#cli-与-mcp">CLI &amp; MCP</a> ·
+  <a href="#工程设计">技术栈</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/02-graph-dark.png" />
+    <img src="docs/assets/01-graph-workspace.png" width="96%" alt="CodeAtlas architecture graph workspace" />
+  </picture>
+</p>
+<p align="center"><sub>本地代码依赖图 · 浅色 / 深色模式</sub></p>
+
+---
 
 ## 演示
 
@@ -57,33 +75,34 @@ npm run dev -- --host 127.0.0.1 --port 5173
 
 ## 核心场景
 
+<table>
+<tr><td width="50%"><b>读懂陌生仓库</b><br/>结构化调用链、源码定位及业务架构 Wiki。</td><td width="50%"><b>改动前看风险</b><br/>SQL 表读写血缘、多跳影响面与建议测试。</td></tr>
+<tr><td><b>架构质量门禁</b><br/>检测分层违规、循环依赖和依赖热点。</td><td><b>连接 AI 编程工具</b><br/>本地 stdio MCP，结构查询不依赖模型 Key。</td></tr>
+</table>
+
 ### 读懂陌生代码
 
-依赖图与架构 Wiki 帮助定位业务入口和源码行号；支持只读虚拟注释与 IDE 跳转。
+<p align="center">
+  <a href="docs/assets/03-architecture-wiki.png"><img src="docs/assets/03-architecture-wiki.png" alt="架构 Wiki 与源码定位" width="100%" /></a>
+</p>
 
-[![代码架构 Wiki](docs/assets/03-architecture-wiki.png)](docs/assets/03-architecture-wiki.png)
+### SQL 数据血缘与变更影响面
 
-<details>
-<summary>改代码之前：SQL 表级血缘与多跳影响分析</summary>
+<p align="center">
+  <a href="docs/assets/06-data-lineage.png"><img src="docs/assets/06-data-lineage.png" alt="SQL 数据读写血缘" width="100%" /></a>
+</p>
 
-通过读写关系图和调用链分析，定位可能受变更影响的模块并推荐回归测试。
+<p align="center">
+  <a href="docs/assets/04-impact-sandbox.png"><img src="docs/assets/04-impact-sandbox.png" alt="多跳改动影响范围" width="100%" /></a>
+</p>
 
-[![SQL 数据血缘](docs/assets/06-data-lineage.png)](docs/assets/06-data-lineage.png)
+### Architecture X-Ray
 
-[![多跳影响范围](docs/assets/04-impact-sandbox.png)](docs/assets/04-impact-sandbox.png)
+<p align="center">
+  <a href="docs/assets/05-xray-audit.png"><img src="docs/assets/05-xray-audit.png" alt="架构体检报告" width="100%" /></a>
+</p>
 
-</details>
-
-<details>
-<summary>架构体检与暗色工作台</summary>
-
-检测循环依赖、分层违规、高扇入热点、缺少测试的写库路径等候选风险，生成修复建议和可导出的离线报告。结果需要结合实际代码复核。
-
-[![架构体检](docs/assets/05-xray-audit.png)](docs/assets/05-xray-audit.png)
-
-[![暗色工作台](docs/assets/02-graph-dark.png)](docs/assets/02-graph-dark.png)
-
-</details>
+> 分析结果是代码结构证据和候选风险，需要结合实际代码复核，而非保证无误报。
 
 ## CLI 与 MCP
 
