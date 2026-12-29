@@ -5,6 +5,8 @@
 <p align="center"><strong>看清代码结构，再决定改哪里。</strong><br />本地架构图谱、SQL 数据血缘、改动影响分析与 AI 编程 MCP。</p>
 
 <p align="center">
+  <a href="https://github.com/Mercury-hhn/CodeAtlas/releases/latest"><img src="https://img.shields.io/github/v/release/Mercury-hhn/CodeAtlas?style=flat-square&amp;label=Release&amp;color=2563EB" alt="Latest Release" /></a>
+  <img src="https://img.shields.io/badge/Tauri_v2-Windows-24C8D8?style=flat-square" alt="Tauri v2 Windows" />
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square" alt="Python" />
   <img src="https://img.shields.io/badge/React-19-149ECA?style=flat-square" alt="React" />
   <img src="https://img.shields.io/badge/MCP-9_tools-059669?style=flat-square" alt="MCP" />
@@ -12,6 +14,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Mercury-hhn/CodeAtlas/releases/latest">下载桌面版</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#核心场景">功能</a> ·
   <a href="#cli-与-mcp">CLI &amp; MCP</a> ·
@@ -36,6 +39,16 @@
 基于 Tree-sitter AST、NetworkX 与 SQLite 的静态分析，不修改目标仓库。无模型 API Key 时仍可使用核心离线功能；配置兼容 LLM 后可使用增强语义能力。静态分析结果仍受解析器支持范围、动态分派和反射等因素限制。
 
 ## 快速开始
+
+### 方式一：Windows 桌面版（推荐，零环境依赖）
+
+前往 [GitHub Releases](https://github.com/Mercury-hhn/CodeAtlas/releases/latest) 下载 `CodeAtlas_1.1.0_x64-setup.exe`（约 27 MB，NSIS 当前用户免管理员提权安装）。
+
+- 内置独立解析引擎与 5 种语言（Java / Python / JavaScript / TypeScript / TSX & Vue SFC）离线 Tree-sitter 语法库，**无需安装 Python / Node.js，无需配置 LLM Key**。
+- 原生支持文件夹选择与拖拽导入、单实例防多开、关闭最小化至托盘保持增量热监听、托盘一键重启引擎、离线 HTML 报告原生另存为、以及 Cursor / VS Code 精确行号跳转。
+- 首次运行如遇未签名安装包 SmartScreen 提示，可先对照同页发布的 `SHA256SUMS.txt` 校验哈希一致，再点击「更多信息 → 仍要运行」。
+
+### 方式二：源码启动（Web 开发模式 / macOS & Linux）
 
 准备 Python 3.12+ 和 Node.js 20+。
 
@@ -116,7 +129,10 @@ python backend/arch_gate.py --repo /path/to/repo --base HEAD --head WORKING_TREE
 
 退出码：0 通过；1 严格模式下存在警告；2 新增循环依赖或严重分层违规。
 
-**本地 MCP 服务**：通过 stdio 提供 9 个结构化查询工具。以下为使用 `mcpServers` 结构的客户端配置示例，需按客户端实际格式和本机路径调整。
+**本地 MCP 服务**：通过 stdio 提供 9 个结构化查询工具。
+
+- **桌面版用户（推荐）**：直接点击顶栏 `MCP` 按钮，即可一键复制 **Cursor JSON**、**Claude Code JSON / CLI 命令** 或 **Codex TOML** 配置（零 Python 依赖，直接复用内置 `codeatlas-engine.exe mcp` 与桌面版同一份 SQLite 索引库）。
+- **源码模式**：以下为使用 `mcpServers` 结构的客户端配置示例，需按客户端实际格式和本机路径调整。
 
 ```json
 {
@@ -145,7 +161,8 @@ flowchart LR
 
 - 后端：Python 3.12、FastAPI、Tree-sitter、NetworkX、SQLite。
 - 前端：React 19、TypeScript、Vite、React Flow、Dagre、Tailwind CSS。
+- 桌面端：`Tauri v2（Rust + WebView2）` + `PyInstaller --onedir` 双模式引擎（`serve` / `mcp`）+ Win32 Job Object 与父进程句柄双重防孤儿回收 + 256-bit 随机本地 Token 鉴权（运行数据与日志隔离至 `%APPDATA%\CodeAtlas\`）。
 
-[原版完整 README：详细目录、对比和功能实现说明](https://github.com/Mercury-hhn/CodeAtlas/blob/16e5b2042b78d0bd07ed1effcc8ab7222f465280/README.md) · [MIT License](LICENSE)
+[桌面版 V1.1 设计文档](docs/PRD_CodeAtlas_Desktop_V1.1.md) · [原版完整 README：详细目录、对比和功能实现说明](https://github.com/Mercury-hhn/CodeAtlas/blob/16e5b2042b78d0bd07ed1effcc8ab7222f465280/README.md) · [MIT License](LICENSE)
 
 由 [Mercury](https://github.com/Mercury-hhn) 维护。
