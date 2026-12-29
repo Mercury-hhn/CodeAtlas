@@ -82,6 +82,29 @@ pub fn validate_external_uri(raw: &str) -> Result<String, String> {
             if !parsed.username().is_empty() || parsed.password().is_some() {
                 return Err("IDE 跳转链接不允许包含内嵌凭据".to_string());
             }
+
+            // Validate the raw, unnormalized path BEFORE Url::parse dot-segment collapsing.
+            let prefix = format!("{scheme}://file");
+            if let Some(after_host) = trimmed.strip_prefix(&prefix) {
+                let raw_path = after_host
+                    .split(|c| c == '?' || c == '#')
+                    .next()
+                    .unwrap_or("");
+                let raw_decoded = percent_decode_basic(raw_path);
+                if contains_control_chars(&raw_decoded) || has_shell_meta(&raw_decoded) {
+                    return Err("IDE 跳转路径包含非法字符".to_string());
+                }
+                if raw_decoded.contains('\\') || raw_decoded.starts_with("//") {
+                    return Err("出于安全限制，不允许通过 UNC 路径跳转".to_string());
+                }
+                if raw_decoded
+                    .split('/')
+                    .any(|seg| seg == ".." || seg.contains('\0'))
+                {
+                    return Err("IDE 跳转路径不允许包含目录穿越片段".to_string());
+                }
+            }
+
             let decoded_path = percent_decode_basic(parsed.path());
             if contains_control_chars(&decoded_path) || has_shell_meta(&decoded_path) {
                 return Err("IDE 跳转路径包含非法字符".to_string());
