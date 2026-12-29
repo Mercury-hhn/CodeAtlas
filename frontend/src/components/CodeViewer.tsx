@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef } from 'react';
 import { ArrowUpRight, ExternalLink, Eye, EyeOff, Loader2, Sparkles } from 'lucide-react';
+import { emitDesktopToast, isTauriDesktop, openExternalUri } from '../desktop/bridge';
 import type { AnnotateResponse, CodeCallLink, SourceFileResponse } from '../types/atlas';
 import { tokenizeLine } from '../utils/syntax';
 
@@ -160,6 +161,14 @@ export function CodeViewer({
                 href={buildIdeUri('cursor', repoRootPath, source.path, hlStart)}
                 data-testid="open-in-cursor-link"
                 title="在 Cursor 中直接打开当前精确行号"
+                onClick={(e) => {
+                  if (!isTauriDesktop()) return;
+                  e.preventDefault();
+                  const uri = buildIdeUri('cursor', repoRootPath, source.path, hlStart);
+                  void openExternalUri(uri).catch((err) => {
+                    emitDesktopToast(`打开 Cursor 失败：${err instanceof Error ? err.message : String(err)}`, 'error');
+                  });
+                }}
                 className="inline-flex items-center gap-0.5 rounded-[5px] px-1.5 py-0.5 text-[10.5px] font-medium no-underline"
                 style={{
                   background: 'var(--surface)',
@@ -174,6 +183,14 @@ export function CodeViewer({
                 href={buildIdeUri('vscode', repoRootPath, source.path, hlStart)}
                 data-testid="open-in-vscode-link"
                 title="在 VS Code 中直接打开当前精确行号"
+                onClick={(e) => {
+                  if (!isTauriDesktop()) return;
+                  e.preventDefault();
+                  const uri = buildIdeUri('vscode', repoRootPath, source.path, hlStart);
+                  void openExternalUri(uri).catch((err) => {
+                    emitDesktopToast(`打开 VS Code 失败：${err instanceof Error ? err.message : String(err)}`, 'error');
+                  });
+                }}
                 className="inline-flex items-center gap-0.5 rounded-[5px] px-1.5 py-0.5 text-[10.5px] font-medium no-underline"
                 style={{
                   background: 'var(--surface)',

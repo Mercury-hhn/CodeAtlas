@@ -142,7 +142,10 @@ TOOLS_SPEC: list[dict[str, Any]] = [
 
 class CodeAtlasMcpBackend:
     def __init__(self, db_path: Path | str | None = None) -> None:
-        self.repo = AtlasRepository(db_path or settings.resolved_db_path)
+        self.repo = AtlasRepository(
+            db_path or settings.resolved_db_path,
+            init_schema_if_missing_only=True,
+        )
         self.source_service = SourceService()
         self.graph_service = GraphService(self.repo)
         self.impact_service = ImpactService(self.repo, self.graph_service)
@@ -329,9 +332,16 @@ class CodeAtlasMcpBackend:
         }
 
 
-def run_stdio_server() -> None:
-    backend = CodeAtlasMcpBackend()
-    for raw_line in sys.stdin:
+def run_stdio_server(
+    db_path: Path | str | None = None,
+    *,
+    in_stream: Any = None,
+    out_stream: Any = None,
+) -> None:
+    reader = in_stream if in_stream is not None else sys.stdin
+    writer = out_stream if out_stream is not None else sys.stdout
+    backend = CodeAtlasMcpBackend(db_path=db_path)
+    for raw_line in reader:
         line = raw_line.strip()
         if not line:
             continue
@@ -339,17 +349,22 @@ def run_stdio_server() -> None:
             req = json.loads(line)
             resp = backend.handle_jsonrpc(req)
             if resp is not None:
-                sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
-                sys.stdout.flush()
+                writer.write(json.dumps(resp, ensure_ascii=False) + "\n")
+                writer.flush()
         except Exception as exc:
             err_resp = {
                 "jsonrpc": "2.0",
                 "id": None,
                 "error": {"code": -32700, "message": f"Parse error: {exc}"},
             }
-            sys.stdout.write(json.dumps(err_resp, ensure_ascii=False) + "\n")
-            sys.stdout.flush()
+            writer.write(json.dumps(err_resp, ensure_ascii=False) + "\n")
+            writer.flush()
 
 
 if __name__ == "__main__":
-    run_stdio_server()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="CodeAtlas MCP stdio server")
+    parser.add_argument("--db-path", default=None, help="Override SQLite database path")
+    parsed_args = parser.parse_args()
+    run_stdio_server(db_path=parsed_args.db_path)

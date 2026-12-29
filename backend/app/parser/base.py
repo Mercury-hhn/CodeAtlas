@@ -1,24 +1,91 @@
 from __future__ import annotations
 
+import ctypes
 import hashlib
+import json
+import sys
 import threading
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
-from tree_sitter import Parser
-from tree_sitter_language_pack import get_language
+from tree_sitter import Language, Parser
 
 _PARSER_LOCAL = threading.local()
+_FROZEN_LANG_LOCK = threading.Lock()
+_FROZEN_MANIFEST: dict[str, dict[str, str]] | None = None
+_LOADED_LIBS: dict[str, ctypes.CDLL] = {}
+_LOADED_LANGS: dict[str, Language] = {}
+
+
+def _get_bundled_ts_cache_dir() -> Path | None:
+    if not getattr(sys, "frozen", False):
+        return None
+    meipass = getattr(sys, "_MEIPASS", None)
+    if not meipass:
+        return None
+    bundled = Path(meipass) / "ts_cache"
+    return bundled if (bundled / "grammars.json").is_file() else None
+
+
+def _load_frozen_language(bundled_cache: Path, language: str) -> Language:
+    global _FROZEN_MANIFEST
+    cached = _LOADED_LANGS.get(language)
+    if cached is not None:
+        return cached
+
+    with _FROZEN_LANG_LOCK:
+        cached = _LOADED_LANGS.get(language)
+        if cached is not None:
+            return cached
+
+        if _FROZEN_MANIFEST is None:
+            _FROZEN_MANIFEST = json.loads((bundled_cache / "grammars.json").read_text(encoding="utf-8"))
+
+        entry = _FROZEN_MANIFEST.get(language)
+        if entry is None:
+            raise LookupError(f"Language '{language}' is not bundled in offline grammar cache")
+
+        lib_file = entry["file"]
+        symbol = entry["symbol"]
+        lib = _LOADED_LIBS.get(lib_file)
+        if lib is None:
+            lib = ctypes.CDLL(str(bundled_cache / lib_file))
+            # Retain CDLL reference permanently so GC never unloads the native grammar library.
+            _LOADED_LIBS[lib_file] = lib
+
+        fn = getattr(lib, symbol)
+        fn.restype = ctypes.c_void_p
+        ptr = fn()
+        if not ptr:
+            raise RuntimeError(f"Grammar symbol '{symbol}' returned NULL pointer for '{language}'")
+
+        py_capsule_new = ctypes.pythonapi.PyCapsule_New
+        py_capsule_new.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]
+        py_capsule_new.restype = ctypes.py_object
+        capsule = py_capsule_new(ptr, b"tree_sitter.Language", None)
+        lang_obj = Language(capsule)
+        _LOADED_LANGS[language] = lang_obj
+        return lang_obj
+
+
+def _resolve_language(language: str) -> Any:
+    bundled_cache = _get_bundled_ts_cache_dir()
+    if bundled_cache is not None:
+        return _load_frozen_language(bundled_cache, language)
+    from tree_sitter_language_pack import get_language
+
+    return get_language(language)
 
 
 def get_ts_parser(language: str) -> Parser:
-    """Thread-local cached tree-sitter Parser backed by tree_sitter_language_pack."""
+    """Thread-local cached tree-sitter Parser backed by bundled grammars or tree_sitter_language_pack."""
     cache = getattr(_PARSER_LOCAL, "parsers", None)
     if cache is None:
         cache = {}
         _PARSER_LOCAL.parsers = cache
     parser = cache.get(language)
     if parser is None:
-        lang = get_language(language)
+        lang = _resolve_language(language)
         parser = Parser(lang)
         cache[language] = parser
     return parser

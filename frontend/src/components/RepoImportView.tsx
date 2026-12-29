@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   Database,
   Download,
   Folder,
+  FolderOpen,
   Layers,
   Loader2,
   Lock,
@@ -13,6 +14,13 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react';
+import {
+  emitDesktopToast,
+  inspectDroppedPaths,
+  isTauriDesktop,
+  pickRepositoryFolder,
+  subscribeFileDrop,
+} from '../desktop/bridge';
 import type {
   FederatedGraphResponse,
   FederatedWorkspace,
@@ -75,10 +83,80 @@ export function RepoImportView({
   const [submitting, setSubmitting] = useState(false);
   const [fedName, setFedName] = useState('');
   const [fedSelectedIds, setFedSelectedIds] = useState<string[]>([]);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [dropError, setDropError] = useState<string | null>(null);
+  const submitBtnRef = useRef<HTMLButtonElement | null>(null);
+  const isDesktop = isTauriDesktop();
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    return subscribeFileDrop((ev) => {
+      if (ev.type === 'enter' || ev.type === 'over') {
+        setIsDragOver(true);
+        return;
+      }
+      if (ev.type === 'leave') {
+        setIsDragOver(false);
+        return;
+      }
+      setIsDragOver(false);
+      if (!ev.paths.length) return;
+
+      void inspectDroppedPaths(ev.paths)
+        .then((items) => {
+          if (!items.length) return;
+          const validDirs = items.filter((item) => item.exists && item.is_dir);
+          if (items.length === 1) {
+            const single = items[0];
+            if (single.exists && single.is_dir) {
+              setDropError(null);
+              setRootPath(single.path);
+              emitDesktopToast(`已填入目录：${single.name}`, 'success');
+              submitBtnRef.current?.focus();
+            } else if (single.exists && !single.is_dir) {
+              setDropError(`不支持直接导入单个文件（${single.name}），请拖入代码仓库根目录文件夹`);
+            } else {
+              setDropError(`拖入路径不存在或不可访问：${single.name || single.path}`);
+            }
+            return;
+          }
+          if (validDirs.length >= 1) {
+            const firstDir = validDirs[0];
+            const ignored = items.length - 1;
+            setDropError(null);
+            setRootPath(firstDir.path);
+            emitDesktopToast(
+              `一次仅支持导入 1 个仓库，已自动选取首个目录：${firstDir.name}（其余 ${ignored} 项已忽略）`,
+              'info',
+            );
+            submitBtnRef.current?.focus();
+          } else {
+            setDropError('拖入内容不包含有效文件夹，请拖入代码仓库根目录文件夹');
+          }
+        })
+        .catch((err) => {
+          setDropError(`无法读取拖入路径：${err instanceof Error ? err.message : String(err)}`);
+        });
+    });
+  }, [isDesktop]);
+
+  const handleBrowseFolder = async () => {
+    try {
+      const picked = await pickRepositoryFolder('选择本地代码仓库目录');
+      if (picked) {
+        setDropError(null);
+        setRootPath(picked);
+        submitBtnRef.current?.focus();
+      }
+    } catch (err) {
+      setDropError(`打开目录选择框失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rootPath.trim() || submitting) return;
+    setDropError(null);
     setSubmitting(true);
     try {
       await onStartIndex(rootPath.trim(), alias.trim() || undefined);
@@ -124,13 +202,26 @@ export function RepoImportView({
         {/* Command Input Card */}
         <form
           onSubmit={handleSubmit}
-          className="mb-6 rounded-[14px] px-[22px] py-5"
+          data-testid="repo-import-form"
+          className="relative mb-6 rounded-[14px] px-[22px] py-5 transition-colors"
           style={{
             background: 'var(--surface)',
-            border: '1px solid var(--border)',
+            border: isDragOver ? '2px dashed var(--accent)' : '1px solid var(--border)',
             boxShadow: 'var(--shadow-sm)',
           }}
         >
+          {isDragOver && (
+            <div
+              data-testid="repo-drop-overlay"
+              className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-[13px] text-[13.5px] font-semibold"
+              style={{
+                background: 'rgba(59, 130, 246, 0.10)',
+                color: 'var(--accent)',
+              }}
+            >
+              松开以导入代码仓库文件夹
+            </div>
+          )}
           <div className="mb-2.5 flex items-center justify-between text-[12.5px] font-semibold">
             <span style={{ color: 'var(--text-1)' }}>导入本地项目路径（只读索引，绝不修改源码）</span>
             <span className="font-mono-code text-[11.5px] font-normal" style={{ color: 'var(--text-3)' }}>
@@ -158,6 +249,23 @@ export function RepoImportView({
               />
             </div>
 
+            {isDesktop && (
+              <button
+                type="button"
+                data-testid="browse-folder-btn"
+                onClick={() => void handleBrowseFolder()}
+                className="inline-flex h-[42px] items-center gap-1.5 rounded-[9px] px-3.5 text-[12.5px] font-medium cursor-pointer whitespace-nowrap"
+                style={{
+                  background: 'var(--surface-subtle)',
+                  border: '1px solid var(--border-strong)',
+                  color: 'var(--text-1)',
+                }}
+              >
+                <FolderOpen size={14} />
+                浏览文件夹
+              </button>
+            )}
+
             <div
               className="flex w-[190px] items-center rounded-[9px] px-3"
               style={{
@@ -177,6 +285,7 @@ export function RepoImportView({
             </div>
 
             <button
+              ref={submitBtnRef}
               type="submit"
               data-testid="start-index-btn"
               disabled={submitting || !rootPath.trim()}
@@ -190,6 +299,20 @@ export function RepoImportView({
               {submitting ? '正在提交...' : '解析并打开图谱'}
             </button>
           </div>
+
+          {dropError && (
+            <div
+              data-testid="repo-drop-error"
+              className="mt-3 rounded-[8px] px-3 py-2 text-[12px]"
+              style={{
+                background: 'var(--danger-soft)',
+                border: '1px solid var(--danger-border)',
+                color: 'var(--danger)',
+              }}
+            >
+              {dropError}
+            </div>
+          )}
 
           {indexingError && (
             <div

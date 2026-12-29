@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import hmac
 from pathlib import Path
+from typing import Any
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -27,12 +29,60 @@ from app.services.tour_service import TourService
 from app.services.wiki_service import WikiService
 
 
-def create_app(db_path: Path | str | None = None) -> FastAPI:
+class TokenAuthMiddleware:
+    """Pure ASGI middleware validating X-CodeAtlas-Token without buffering SSE streams."""
+
+    def __init__(self, app: Any, auth_token: str) -> None:
+        self.app = app
+        self._expected_bytes = auth_token.encode("utf-8")
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+
+        method = scope.get("method", "")
+        path = scope.get("path", "")
+        if method == "OPTIONS" or path == "/api/health" or not path.startswith("/api"):
+            await self.app(scope, receive, send)
+            return
+
+        provided: bytes | None = None
+        for key, value in scope.get("headers") or ():
+            if key.lower() == b"x-codeatlas-token":
+                provided = value
+                break
+
+        if provided is None or not hmac.compare_digest(provided, self._expected_bytes):
+            body = b'{"detail":"Unauthorized"}'
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 401,
+                    "headers": [
+                        (b"content-type", b"application/json"),
+                        (b"content-length", str(len(body)).encode("ascii")),
+                    ],
+                }
+            )
+            await send({"type": "http.response.body", "body": body})
+            return
+
+        await self.app(scope, receive, send)
+
+
+def create_app(db_path: Path | str | None = None, auth_token: str | None = None) -> FastAPI:
     app = FastAPI(
         title="CodeAtlas API",
         version="1.0.0",
         description="Complete Full-Stack Architecture Workbench: Implicit Framework Edges, State Machine Lineage, Multi-Repo Federation, Incremental Watch, Source Coach, Git Evolution & Offline HTML Reports",
     )
+
+    effective_token = auth_token if auth_token is not None else settings.auth_token
+    if effective_token:
+        # Register BEFORE CORSMiddleware so CORS stays on the outer layer
+        # (ensuring OPTIONS preflight bypasses auth and 401 responses carry CORS headers).
+        app.add_middleware(TokenAuthMiddleware, auth_token=effective_token)
 
     app.add_middleware(
         CORSMiddleware,
@@ -102,4 +152,13 @@ def create_app(db_path: Path | str | None = None) -> FastAPI:
     return app
 
 
-app = create_app()
+_default_app: FastAPI | None = None
+
+
+def __getattr__(name: str) -> Any:
+    global _default_app
+    if name == "app":
+        if _default_app is None:
+            _default_app = create_app()
+        return _default_app
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

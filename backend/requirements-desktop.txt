@@ -1,0 +1,3 @@
+# Desktop binary packaging build-time dependency only.
+# Do not override runtime library versions in requirements.txt.
+pyinstaller==6.13.0

@@ -14,9 +14,11 @@ import { atlasApi } from './api/client';
 import { ExportContextModal } from './components/ExportContextModal';
 import type { ImpactMode } from './components/ImpactSandboxView';
 import { LlmSettingsModal } from './components/LlmSettingsModal';
+import { McpConfigModal } from './components/McpConfigModal';
 import { RepoImportView } from './components/RepoImportView';
 import { SidebarTree } from './components/SidebarTree';
 import { TopBar } from './components/TopBar';
+import { type DesktopToastPayload, isTauriDesktop, saveHtmlReportNative } from './desktop/bridge';
 import type {
   AnnotateResponse,
   AskState,
@@ -145,6 +147,7 @@ export function App() {
   const [llmConfigured, setLlmConfigured] = useState(false);
   const [llmModel, setLlmModel] = useState<string | null>(null);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [mcpModalOpen, setMcpModalOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -273,6 +276,15 @@ export function App() {
     setToastMsg(msg);
     window.setTimeout(() => setToastMsg((cur) => (cur === msg ? null : cur)), 3200);
   }, []);
+
+  useEffect(() => {
+    const onDesktopToast = (ev: Event) => {
+      const detail = (ev as CustomEvent<DesktopToastPayload>).detail;
+      if (detail?.message) showToast(detail.message);
+    };
+    window.addEventListener('codeatlas:toast', onDesktopToast);
+    return () => window.removeEventListener('codeatlas:toast', onDesktopToast);
+  }, [showToast]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -1052,6 +1064,13 @@ export function App() {
       setExportingHtml(true);
       try {
         const res = await atlasApi.getHtmlReport(repoId);
+        if (isTauriDesktop()) {
+          const savedPath = await saveHtmlReportNative(res.filename, res.html);
+          if (savedPath) {
+            showToast(`已保存离线交互报告至：${savedPath}`);
+          }
+          return;
+        }
         const blob = new Blob([res.html], { type: 'text/html;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1317,6 +1336,7 @@ export function App() {
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
         onOpenSettings={() => setSettingsModalOpen(true)}
+        onOpenMcpConfig={() => setMcpModalOpen(true)}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         onExportHtmlReport={() => activeRepo && void handleDownloadHtmlReport(activeRepo.id)}
         exportingHtml={exportingHtml}
@@ -1969,6 +1989,8 @@ export function App() {
           if (activeRepo && selectedNode) loadExplain(activeRepo.id, selectedNode, persona, true);
         }}
       />
+
+      <McpConfigModal open={mcpModalOpen} onClose={() => setMcpModalOpen(false)} />
 
       <ExportContextModal
         open={exportModal.open}

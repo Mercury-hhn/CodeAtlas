@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -9,22 +10,43 @@ BACKEND_ROOT = Path(__file__).resolve().parent.parent
 PROJECT_ROOT = BACKEND_ROOT.parent
 
 
+def _is_frozen() -> bool:
+    return bool(getattr(sys, "frozen", False))
+
+
+def _default_data_dir() -> Path:
+    if _is_frozen():
+        base = os.environ.get("APPDATA") or os.environ.get("LOCALAPPDATA") or os.environ.get("USERPROFILE")
+        if base:
+            return Path(base) / "CodeAtlas"
+        try:
+            return Path.home() / "CodeAtlas"
+        except RuntimeError:
+            import tempfile
+
+            return Path(tempfile.gettempdir()) / "CodeAtlas"
+    return PROJECT_ROOT / "data"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="CODEATLAS_",
-        env_file=str(BACKEND_ROOT / ".env"),
+        env_file=None if _is_frozen() else str(BACKEND_ROOT / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
 
-    data_dir: Path = PROJECT_ROOT / "data"
+    data_dir: Path = _default_data_dir()
     db_path: Path | None = None
+    auth_token: str | None = None
     max_file_bytes: int = 1_048_576  # 1 MB per PRD FR-01
     cors_origins: list[str] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "http://localhost:4173",
         "http://127.0.0.1:4173",
+        "http://tauri.localhost",
+        "tauri://localhost",
     ]
 
     # Optional OpenAI-compatible LLM config

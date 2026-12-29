@@ -39,16 +39,41 @@ import type {
   WikiResponse,
 } from '../types/atlas';
 
-const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || '';
+import { getApiBase, getAuthToken } from '../desktop/bridge';
+
+function buildHeaders(extra?: HeadersInit): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (extra) {
+    if (extra instanceof Headers) {
+      extra.forEach((value, key) => {
+        headers[key] = value;
+      });
+    } else if (Array.isArray(extra)) {
+      for (const [key, value] of extra) {
+        headers[key] = value;
+      }
+    } else {
+      Object.assign(headers, extra);
+    }
+  }
+  const token = getAuthToken();
+  if (token) {
+    headers['X-CodeAtlas-Token'] = token;
+  }
+  return headers;
+}
+
+function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  return fetch(`${getApiBase()}${path}`, {
+    ...init,
+    headers: buildHeaders(init?.headers),
+  });
+}
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers || {}),
-    },
-  });
+  const res = await apiFetch(path, init);
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
     try {
@@ -272,9 +297,8 @@ export const atlasApi = {
     },
     signal?: AbortSignal,
   ): Promise<void> {
-    const res = await fetch(`${API_BASE}/api/repos/${encodeURIComponent(repoId)}/explain`, {
+    const res = await apiFetch(`/api/repos/${encodeURIComponent(repoId)}/explain`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         node_id: nodeId,
         mode: 'architecture',
@@ -322,9 +346,8 @@ export const atlasApi = {
       pinnedNodeIds?: string[];
     },
   ): Promise<void> {
-    const res = await fetch(`${API_BASE}/api/repos/${encodeURIComponent(repoId)}/ask`, {
+    const res = await apiFetch(`/api/repos/${encodeURIComponent(repoId)}/ask`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         question,
         persona,

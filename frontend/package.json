@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@tauri-apps/api": "^2.4.0",
     "@xyflow/react": "^12.4.4",
     "dagre": "^0.8.5",
     "lucide-react": "^0.475.0",

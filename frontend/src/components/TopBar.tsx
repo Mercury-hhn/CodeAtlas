@@ -12,7 +12,9 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sun,
+  Terminal,
 } from 'lucide-react';
+import { isTauriDesktop } from '../desktop/bridge';
 import type { ThemeMode, ViewMode, WatchStatusResponse } from '../types/atlas';
 
 interface TopBarProps {
@@ -21,6 +23,7 @@ interface TopBarProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
   onOpenSettings: () => void;
+  onOpenMcpConfig?: () => void;
   onOpenCommandPalette: () => void;
   onExportHtmlReport: () => void;
   exportingHtml: boolean;
@@ -40,6 +43,7 @@ export function TopBar({
   theme,
   onToggleTheme,
   onOpenSettings,
+  onOpenMcpConfig,
   onOpenCommandPalette,
   onExportHtmlReport,
   exportingHtml,
@@ -205,6 +209,24 @@ export function TopBar({
               <span className="hidden xl:inline">离线报告</span>
             </button>
           </>
+        )}
+
+        {isTauriDesktop() && onOpenMcpConfig && (
+          <button
+            type="button"
+            data-testid="open-mcp-config-btn"
+            onClick={onOpenMcpConfig}
+            title="复制本地 MCP 客户端配置（Cursor / Claude Code / Codex）"
+            className="inline-flex h-[30px] items-center gap-1 rounded-[8px] px-2 text-[11.5px] font-medium cursor-pointer whitespace-nowrap"
+            style={{
+              background: 'var(--surface-subtle)',
+              color: 'var(--text-2)',
+              border: '1px solid var(--border)',
+            }}
+          >
+            <Terminal size={12} />
+            <span>MCP</span>
+          </button>
         )}
 
         <button

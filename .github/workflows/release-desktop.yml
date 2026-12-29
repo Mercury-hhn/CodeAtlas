@@ -1,0 +1,143 @@
+name: Release Desktop (Windows NSIS)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-desktop:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Stage 0 - Verify version consistency (on tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          $tagVer = "${{ github.ref_name }}".TrimStart('v')
+          $tauriVer = (Get-Content "src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json).version
+          $cargoToml = Get-Content "src-tauri/Cargo.toml" -Raw
+          if ($cargoToml -match '(?m)^version\s*=\s*"([^"]+)"') {
+            $cargoVer = $Matches[1]
+          } else {
+            throw "Could not parse version from src-tauri/Cargo.toml"
+          }
+          $pkgVer = (Get-Content "frontend/package.json" -Raw | ConvertFrom-Json).version
+          Write-Host "Tag=$tagVer Tauri=$tauriVer Cargo=$cargoVer Frontend=$pkgVer"
+          if ($tauriVer -ne $tagVer -or $cargoVer -ne $tagVer) {
+            throw "Version mismatch: tag=$tagVer tauri=$tauriVer cargo=$cargoVer"
+          }
+          if ($pkgVer -ne $tagVer) {
+            Write-Warning "frontend/package.json version ($pkgVer) differs from release tag ($tagVer)"
+          }
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: "frontend/package-lock.json"
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Stage 1 - Backend pytest gate
+        working-directory: backend
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\pip.exe install --upgrade pip
+          .\.venv\Scripts\pip.exe install -r requirements.txt -r requirements-desktop.txt
+          .\.venv\Scripts\pytest.exe -q
+
+      - name: Stage 2 - Prefetch grammars, build PyInstaller sidecar, smoke test
+        working-directory: backend
+        run: |
+          .\.venv\Scripts\python.exe scripts\prefetch_ts_grammars.py
+          .\.venv\Scripts\pyinstaller.exe --noconfirm --clean codeatlas-engine.spec
+
+          $sizeBytes = (Get-ChildItem -Path "dist\codeatlas-engine" -Recurse -File | Measure-Object -Property Length -Sum).Sum
+          $sizeMB = [math]::Round($sizeBytes / 1MB, 2)
+          Write-Host "PyInstaller --onedir total size: $sizeMB MB"
+
+          $smokeDir = Join-Path $env:RUNNER_TEMP "clean-engine-smoke"
+          if (Test-Path $smokeDir) { Remove-Item -Recurse -Force $smokeDir }
+          Copy-Item -Recurse -Path "dist\codeatlas-engine" -Destination $smokeDir
+          .\.venv\Scripts\python.exe scripts\smoke_test_engine.py --engine-dir $smokeDir
+          Remove-Item -Recurse -Force $smokeDir
+
+          $targetDir = Join-Path ".." "src-tauri\resources\engine"
+          if (Test-Path $targetDir) { Remove-Item -Recurse -Force $targetDir }
+          New-Item -ItemType Directory -Force -Path (Split-Path $targetDir) | Out-Null
+          Copy-Item -Recurse -Path "dist\codeatlas-engine" -Destination $targetDir
+
+      - name: Stage 3 - Frontend typecheck, tests, and build gate
+        working-directory: frontend
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npx vitest run
+          npm run build
+
+      - name: Stage 4a - Rust unit tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Stage 4b - Build Windows NSIS installer
+        run: npx --yes @tauri-apps/cli@2 build --bundles nsis
+
+      - name: Stage 5a - Compute SHA256SUMS.txt
+        run: |
+          $nsisDir = "src-tauri/target/release/bundle/nsis"
+          $installers = Get-ChildItem -Path $nsisDir -Filter "*.exe" -File
+          if (-not $installers) {
+            throw "No NSIS installer found under $nsisDir"
+          }
+          $outDir = "dist-release"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $sumFile = Join-Path $outDir "SHA256SUMS.txt"
+          $lines = @()
+          foreach ($f in $installers) {
+            Copy-Item -Path $f.FullName -Destination $outDir -Force
+            $hash = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLower()
+            $lines += "$hash  $($f.Name)"
+          }
+          $lines | Set-Content -Path $sumFile -Encoding utf8
+          Get-Content $sumFile
+
+      - name: Stage 5b - Upload workflow artifact (manual dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: codeatlas-windows-nsis
+          path: dist-release/*
+          if-no-files-found: error
+
+      - name: Stage 5c - Publish draft GitHub Release (on tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          body: |
+            Windows 11（兼容 Windows 10 WebView2）免提权单安装包。
+
+            > **未签名安装包提示**：首次运行如遇 Windows SmartScreen 提示「已保护你的电脑」，请先使用 `SHA256SUMS.txt` 校验安装包哈希一致，再点击「更多信息」→「仍要运行」。
+          files: dist-release/*

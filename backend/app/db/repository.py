@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import sys
 import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -9,7 +10,17 @@ from pathlib import Path
 from typing import Any, Iterable, Iterator
 
 
-SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
+def _resolve_schema_path() -> Path:
+    if getattr(sys, "frozen", False):
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            bundled = Path(meipass) / "app" / "db" / "schema.sql"
+            if bundled.exists():
+                return bundled
+    return Path(__file__).resolve().parent / "schema.sql"
+
+
+SCHEMA_PATH = _resolve_schema_path()
 
 
 def utc_now_iso() -> str:
@@ -19,17 +30,22 @@ def utc_now_iso() -> str:
 class AtlasRepository:
     """Thread-safe SQLite repository for CodeAtlas repos, nodes, edges, and AI cache."""
 
-    def __init__(self, db_path: Path | str) -> None:
+    def __init__(
+        self,
+        db_path: Path | str,
+        *,
+        init_schema_if_missing_only: bool = False,
+    ) -> None:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
-        self._init_schema()
+        self._init_schema(if_missing_only=init_schema_if_missing_only)
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(str(self.db_path), timeout=30.0, check_same_thread=False)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout = 30000;")
         conn.execute("PRAGMA foreign_keys = ON;")
-        conn.execute("PRAGMA journal_mode = WAL;")
         conn.execute("PRAGMA synchronous = NORMAL;")
         return conn
 
@@ -46,9 +62,17 @@ class AtlasRepository:
             finally:
                 conn.close()
 
-    def _init_schema(self) -> None:
+    def _init_schema(self, *, if_missing_only: bool = False) -> None:
+        if if_missing_only and self.db_path.exists():
+            with self.connection() as conn:
+                existing = conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'repos' LIMIT 1"
+                ).fetchone()
+                if existing is not None:
+                    return
         ddl = SCHEMA_PATH.read_text(encoding="utf-8")
         with self.connection() as conn:
+            conn.execute("PRAGMA journal_mode = WAL;")
             conn.executescript(ddl)
 
     # ------------------------------------------------------------------

@@ -55,3 +55,10 @@ Desktop.ini
 # Local demo export (upload via GitHub web drag-and-drop for native video player)
 CodeAtlas_Demo_1080p.mp4
 
+# Desktop packaging & Tauri build artifacts
+src-tauri/resources/engine/
+src-tauri/target/
+backend/build/
+backend/dist/
+dist-release/
+
